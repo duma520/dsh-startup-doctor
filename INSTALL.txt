@@ -1,0 +1,57 @@
+dsh-startup-doctor v1.0.0 —— DSH 启动体检插件
+====================================================
+
+【它是什么】
+一个没有界面、在后台自动运行的 DSH 插件：DSH 启动时加载它，约 6 秒后自动测一次
+「进程启动 → 本插件激活」的真实耗时，顺带扫描 npx 现场启动的 MCP 连接和偏大的插件
+目录，把结果写成 JSON 报告。不联网、不改配置、不阻塞启动。
+
+【三步安装】（Windows，PowerShell）
+前提：已安装 DeepSeek Harness（DSH），且本机有 Node.js；发布验证环境 Node v24.22.3。
+
+第 1 步：放插件目录
+  把本包解压后的 dsh-startup-doctor 文件夹放到：
+    %USERPROFILE%\.dsh\plugins\dsh-startup-doctor
+  确认目录下有 package.json 和 lib\index.js。
+
+第 2 步：在 profile 中登记
+  打开 %USERPROFILE%\.dsh\profiles\desktop\package.json（profile 名按你实际用的改，
+  desktop 是默认桌面配置），确认 dsh.profile.bundles 数组里包含：
+    "@duma520/dsh-startup-doctor"
+  如果 DSH 没有自动发现它，再在 dependencies 里加一行（路径指向第 1 步目录）：
+    "@duma520/dsh-startup-doctor": "link:D:/<你的用户目录>/.dsh/plugins/dsh-startup-doctor"
+  然后在该 profile 目录执行 pnpm install。
+
+第 3 步：完全退出 DSH 并重新打开
+  注意是彻底退出主进程后重新启动，不是新开会话、不是刷新页面。等约 10 秒。
+
+【快速上手】
+查看本次结果（PowerShell）：
+  $r = Get-Content $env:USERPROFILE\.dsh\startup-doctor\latest.json -Raw | ConvertFrom-Json
+  $r | Select-Object generatedAt, hotReload, processToActivateMs, note
+  $r.mcp | Where-Object { $_.slowStart } | Format-Table name, transport, command, hint
+  $r.fatPluginDirs | Format-Table name, files, mb
+  $r.advice
+
+读法：
+  - processToActivateMs：进程启动到本插件激活的毫秒数，验收主指标。
+  - hotReload = True：本次是运行中途加载（进程年龄 > 20 分钟判定），该字段为 null，
+    不能用于对比；请完全退出 DSH 再启动重测。
+  - advice：可直接执行的优化建议。
+
+【报告在哪】
+  %USERPROFILE%\.dsh\startup-doctor\latest.json      最近一次报告
+  %USERPROFILE%\.dsh\startup-doctor\report-*.json    每次报告一份，默认保留最近 30 份（下限 3）
+
+【配置】
+  在 profile 配置中对本插件覆盖 config：enabled(默认 true)、delayMs(默认 6000，夹紧 0~120000)、
+  keepReports(默认 30，下限 3)、fatDirFiles(默认 3000，下限 100)。一般无需改动；
+  详细含义与排错见 README.md 与 避坑指南.md。
+
+【卸载】
+  1) 从 dsh.profile.bundles 删除 "@duma520/dsh-startup-doctor"（以及 dependencies 里加的 link 行）；
+  2) 删除 %USERPROFILE%\.dsh\plugins\dsh-startup-doctor；
+  3) 完全退出并重启 DSH；
+  4) 需要的话手动删除 %USERPROFILE%\.dsh\startup-doctor 报告目录。
+
+许可：MIT（见 LICENSE）。问题与限制见 README.md「排错手册」「已知限制与安全说明」。

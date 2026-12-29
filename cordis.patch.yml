@@ -1,0 +1,8 @@
+- insert:
+    - id: startup-doctor
+      name: '@duma520/dsh-startup-doctor'
+      config:
+        enabled: true
+        delayMs: 6000
+        keepReports: 30
+        fatDirFiles: 3000
